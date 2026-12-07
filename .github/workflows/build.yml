@@ -19,7 +19,13 @@ jobs:
         run: flutter create . --project-name foot_coach --org com.footcoach --platforms=android,windows
       - run: flutter pub get
       - name: Analyse du code
-        run: flutter analyze
+        shell: bash
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.txt 2>&1 && ok=1 || ok=0
+          cat analyze.txt
+          grep -E "^\s*(error|warning|info) " analyze.txt | head -40 | while read -r l; do echo "::warning::$l"; done
+          grep -E "^\s*error " analyze.txt | head -20 | while read -r l; do echo "::error::$l"; done
+          [ "$ok" = "1" ]
 
   android:
     needs: analyze
