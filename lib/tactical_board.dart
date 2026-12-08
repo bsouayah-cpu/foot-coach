@@ -321,7 +321,7 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
       final n = f[token.id];
       if (n == null) continue;
       final p = Offset(n.dx * size.width, n.dy * size.height);
-      if ((p - local).distance < 24) return token;
+      if ((p - local).distance < (token.kind == 'zone' || token.kind == 'finish' ? 42 : token.kind == 'goal' ? 34 : 24)) return token;
     }
     return null;
   }
@@ -331,7 +331,7 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
     final pos = _norm(local, size);
     if (selectedTool == 'red' || selectedTool == 'blue') {
       _addAt('player', pos, team: selectedTool);
-    } else if (selectedTool == 'ball' || selectedTool == 'cone') {
+    } else if (['ball', 'cone', 'zone', 'finish', 'goal'].contains(selectedTool)) {
       _addAt(selectedTool, pos);
     } else {
       setState(() => selectedId = _hit(local, size)?.id);
@@ -524,6 +524,9 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
           _tool('blue', 'Bleu', Icons.circle, color: const Color(0xFF2878D0)),
           _tool('ball', 'Ballon', Icons.sports_soccer),
           _tool('cone', 'Plot', Icons.change_history, color: Colors.orange),
+          _tool('zone', 'Zone', Icons.circle_outlined, color: const Color(0xFFB2DFDB)),
+          _tool('finish', 'Zone de finition', Icons.crop_square, color: const Color(0xFFFFD54F)),
+          _tool('goal', 'But', Icons.sports_soccer, color: Colors.white),
         ]),
       ),
       Expanded(
@@ -744,6 +747,22 @@ class _PitchPainter extends CustomPainter {
     for (final it in items) {
       final t = it.token;
       final p = Offset(it.pos.dx * size.width, it.pos.dy * size.height);
+      if (t.kind == 'zone') {
+        final zone = Rect.fromCenter(center: p, width: size.width * .19, height: size.height * .22);
+        canvas.drawOval(zone, Paint()..color = const Color(0xFF80CBC4).withOpacity(.22));
+        canvas.drawOval(zone, Paint()..color = const Color(0xFFB2DFDB)..style = PaintingStyle.stroke..strokeWidth = 2);
+        _text(canvas, 'ZONE', Offset(zone.left + 5, zone.top + 5), 10, Colors.white);
+      } else if (t.kind == 'finish') {
+        final area = Rect.fromCenter(center: p, width: size.width * .24, height: size.height * .20);
+        canvas.drawRect(area, Paint()..color = const Color(0xFFFFD54F).withOpacity(.22));
+        canvas.drawRect(area, Paint()..color = const Color(0xFFFFD54F)..style = PaintingStyle.stroke..strokeWidth = 2);
+        _text(canvas, 'FINITION', Offset(area.left + 5, area.top + 5), 10, Colors.white);
+      } else if (t.kind == 'goal') {
+        final goal = Rect.fromCenter(center: p, width: size.width * .14, height: 22);
+        canvas.drawRect(goal, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 4);
+        canvas.drawLine(goal.topLeft, goal.bottomRight, Paint()..color = Colors.white.withOpacity(.45)..strokeWidth = 1);
+        canvas.drawLine(goal.topRight, goal.bottomLeft, Paint()..color = Colors.white.withOpacity(.45)..strokeWidth = 1);
+      }
       if (t.id == selectedId) {
         canvas.drawCircle(p, 18, Paint()..color = Colors.white.withOpacity(.35));
       }
