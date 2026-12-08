@@ -141,6 +141,124 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
     );
   }
 
+  // ---------- Scénarios enregistrés ----------
+
+  static const _scenarioKey = 'coach_gpt_tactical_scenarios_v1';
+
+  Future<List<Map<String, dynamic>>> _readScenarios() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_scenarioKey);
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _saveScenario() async {
+    final nameController = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Enregistrer le scénario'),
+        content: TextField(
+          controller: nameController,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Nom de l’exercice',
+            hintText: 'Ex. Sortie de balle',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, nameController.text.trim()),
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+    nameController.dispose();
+    if (name == null || name.isEmpty) return;
+    final scenarios = await _readScenarios();
+    scenarios.insert(0, {
+      'id': DateTime.now().microsecondsSinceEpoch.toString(),
+      'name': name,
+      'tokens': tokens.map((e) => e.toJson()).toList(),
+      'frames': frames.map((f) =>
+          f.map((id, p) => MapEntry(id, [p.dx, p.dy]))).toList(),
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_scenarioKey, jsonEncode(scenarios));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Scénario « $name » enregistré.')),
+      );
+    }
+  }
+
+  Future<void> _chooseScenario() async {
+    final scenarios = await _readScenarios();
+    if (!mounted) return;
+    if (scenarios.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Aucun scénario enregistré pour le moment.')),
+      );
+      return;
+    }
+    final selected = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Mes scénarios', style: TextStyle(fontWeight: FontWeight.bold))),
+            for (final scenario in scenarios)
+              ListTile(
+                leading: const Icon(Icons.sports_soccer),
+                title: Text(scenario['name'] as String? ?? 'Exercice sans nom'),
+                subtitle: Text('${(scenario['frames'] as List?)?.length ?? 1} étapes'),
+                onTap: () => Navigator.pop(context, scenario),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (selected == null) return;
+    try {
+      final loadedTokens = (selected['tokens'] as List)
+          .map((e) => BoardToken.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+      final loadedFrames = (selected['frames'] as List).map((frame) {
+        final map = Map<String, dynamic>.from(frame as Map);
+        return map.map((id, value) {
+          final p = value as List;
+          return MapEntry(id, Offset((p[0] as num).toDouble(), (p[1] as num).toDouble()));
+        });
+      }).toList();
+      if (loadedFrames.isEmpty) loadedFrames.add({});
+      _stop();
+      setState(() {
+        tokens..clear()..addAll(loadedTokens);
+        frames = loadedFrames;
+        cur = 0;
+        selectedId = null;
+        selectedTool = 'select';
+      });
+      await _save();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible de charger ce scénario.')),
+        );
+      }
+    }
+  }
+
   // ---------- Édition ----------
 
   Offset _norm(Offset local, Size size) => Offset(
@@ -378,6 +496,8 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
             Text('Tableau tactique', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
             const Text('Place, déplace, puis anime ta séance étape par étape.', style: TextStyle(color: Colors.black54)),
           ])),
+          IconButton(tooltip: 'Charger un scénario', onPressed: _chooseScenario, icon: const Icon(Icons.folder_open)),
+          IconButton(tooltip: 'Enregistrer ce scénario', onPressed: _saveScenario, icon: const Icon(Icons.save_outlined)),
           IconButton(tooltip: 'Effacer le terrain', onPressed: _clearAll, icon: const Icon(Icons.delete_sweep_outlined)),
         ]),
       ),
