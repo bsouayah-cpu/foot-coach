@@ -9,6 +9,7 @@ Coach GPT est une application Flutter gratuite destinée aux éducateurs et entr
 - Bibliothèque d'exercices sauvegardée sur l'appareil.
 - Tableau tactique : joueurs, ballon, plots, étapes, déplacements, lecture et export GIF.
 - Scénarios tactiques personnalisés : enregistrer chaque exercice sous un nom, puis le recharger depuis la liste locale.
+- Trajectoires typées : courses, passes et tirs, avec styles visuels, couleurs et libellés distincts.
 - Fonctionnement sans compte et sans connexion réseau pour les fonctions locales.
 
 ## Démarrer
