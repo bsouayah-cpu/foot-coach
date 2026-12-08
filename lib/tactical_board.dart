@@ -27,9 +27,10 @@ class _Drawn {
 }
 
 class _Arrow {
-  _Arrow(this.from, this.to, this.color);
+  _Arrow(this.from, this.to, this.color, this.kind);
   final Offset from, to; // normalisé 0..1
   final Color color;
+  final String kind;
 }
 
 class TacticalBoardPage extends StatefulWidget {
@@ -50,6 +51,8 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
 
   String selectedTool = 'select';
   String? selectedId;
+  String movementType = 'course';
+  final Map<String, String> movementTypes = {};
 
   late final AnimationController controller;
   bool playing = false;
@@ -103,6 +106,9 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
         setState(() {
           tokens..clear()..addAll(toks);
           frames = frs;
+          movementTypes
+            ..clear()
+            ..addAll(Map<String, String>.from(m['movementTypes'] ?? {}));
           cur = 0;
         });
         return;
@@ -137,6 +143,7 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
         'frames': frames
             .map((f) => f.map((id, o) => MapEntry(id, [o.dx, o.dy])))
             .toList(),
+        'movementTypes': movementTypes,
       }),
     );
   }
@@ -191,6 +198,7 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
       'tokens': tokens.map((e) => e.toJson()).toList(),
       'frames': frames.map((f) =>
           f.map((id, p) => MapEntry(id, [p.dx, p.dy]))).toList(),
+      'movementTypes': movementTypes,
     });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_scenarioKey, jsonEncode(scenarios));
@@ -245,6 +253,9 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
       setState(() {
         tokens..clear()..addAll(loadedTokens);
         frames = loadedFrames;
+        movementTypes
+          ..clear()
+          ..addAll(Map<String, String>.from(selected['movementTypes'] ?? {}));
         cur = 0;
         selectedId = null;
         selectedTool = 'select';
@@ -297,6 +308,7 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
     setState(() {
       tokens.clear();
       frames = [{}];
+      movementTypes.clear();
       cur = 0;
       selectedId = null;
     });
@@ -473,12 +485,15 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
     for (final t in tokens) {
       final p = a[t.id], q = b[t.id];
       if (p == null || q == null || (p - q).distance < 0.015) continue;
-      final color = t.kind == 'ball'
-          ? Colors.white
-          : t.team == 'blue'
-              ? const Color(0xFF9CC8FF)
-              : const Color(0xFFFFB3B3);
-      out.add(_Arrow(p, q, color));
+      final kind = movementTypes['$cur:${t.id}'] ?? (t.kind == 'ball' ? 'passe' : 'course');
+      final color = kind == 'tir'
+          ? const Color(0xFFFFD54F)
+          : kind == 'passe'
+              ? const Color(0xFF80DEEA)
+              : t.team == 'blue'
+                  ? const Color(0xFF9CC8FF)
+                  : const Color(0xFFFFB3B3);
+      out.add(_Arrow(p, q, color, kind));
     }
     return out;
   }
@@ -531,7 +546,12 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
                 if (playing || selectedTool != 'select' || selectedId == null) return;
                 setState(() => frames[cur][selectedId!] = _norm(d.localPosition, size));
               },
-              onPanEnd: (_) { if (!playing) _save(); },
+              onPanEnd: (_) {
+                if (!playing && selectedId != null && cur < frames.length - 1) {
+                  movementTypes['$cur:$selectedId'] = movementType;
+                }
+                if (!playing) _save();
+              },
               child: CustomPaint(
                 size: Size.infinite,
                 painter: _PitchPainter(items: drawn, selectedId: selectedId, arrows: _arrows()),
@@ -540,6 +560,7 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
           }),
         ),
       ),
+      _movementLegend(),
       _stepBar(shownStep),
       _playBar(),
       Padding(
@@ -584,6 +605,34 @@ class _TacticalBoardPageState extends State<TacticalBoardPage>
               avatar: const Icon(Icons.add, size: 18),
               label: const Text('Étape'),
               onPressed: playing ? null : _addStep,
+            ),
+          ],
+        ),
+      );
+
+  Widget _movementLegend() => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text('Type de trajectoire :', style: TextStyle(fontSize: 12)),
+            ChoiceChip(
+              label: const Text('Course'),
+              selected: movementType == 'course',
+              onSelected: playing ? null : (_) => setState(() => movementType = 'course'),
+            ),
+            ChoiceChip(
+              label: const Text('Passe'),
+              selected: movementType == 'passe',
+              onSelected: playing ? null : (_) => setState(() => movementType = 'passe'),
+            ),
+            ChoiceChip(
+              label: const Text('Tir'),
+              selected: movementType == 'tir',
+              onSelected: playing ? null : (_) => setState(() => movementType = 'tir'),
             ),
           ],
         ),
@@ -689,7 +738,7 @@ class _PitchPainter extends CustomPainter {
     // Flèches de l'étape courante vers la suivante.
     for (final a in arrows) {
       _arrow(canvas, Offset(a.from.dx * size.width, a.from.dy * size.height),
-          Offset(a.to.dx * size.width, a.to.dy * size.height), a.color);
+          Offset(a.to.dx * size.width, a.to.dy * size.height), a.color, a.kind);
     }
 
     for (final it in items) {
@@ -714,7 +763,7 @@ class _PitchPainter extends CustomPainter {
     }
   }
 
-  void _arrow(Canvas canvas, Offset from, Offset to, Color color) {
+  void _arrow(Canvas canvas, Offset from, Offset to, Color color, String kind) {
     final d = to - from;
     final len = d.distance;
     if (len < 1) return;
@@ -723,14 +772,19 @@ class _PitchPainter extends CustomPainter {
       ..color = color
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
-    // Trait en pointillés.
-    const dash = 9.0, gap = 6.0;
-    var s = 14.0; // on part du bord du jeton
+    // Course : pointillés ; passe : tirets longs ; tir : trait continu.
+    var s = 14.0;
     final end = math.max(s, len - 14);
-    while (s < end) {
-      final e = math.min(s + dash, end);
-      canvas.drawLine(from + dir * s, from + dir * e, paint);
-      s += dash + gap;
+    if (kind == 'tir') {
+      canvas.drawLine(from + dir * s, from + dir * end, paint..strokeWidth = 3.5);
+    } else {
+      final dash = kind == 'passe' ? 16.0 : 5.0;
+      final gap = kind == 'passe' ? 5.0 : 6.0;
+      while (s < end) {
+        final e = math.min(s + dash, end);
+        canvas.drawLine(from + dir * s, from + dir * e, paint);
+        s += dash + gap;
+      }
     }
     // Pointe de flèche.
     final tip = to - dir * 14;
@@ -741,6 +795,13 @@ class _PitchPainter extends CustomPainter {
       ..lineTo((tip - dir * 10 - n * 6).dx, (tip - dir * 10 - n * 6).dy)
       ..close();
     canvas.drawPath(head, Paint()..color = color);
+    final tag = kind == 'tir' ? 'TIR' : kind == 'passe' ? 'PASSE' : 'COURSE';
+    final mid = Offset((from.dx + to.dx) / 2, (from.dy + to.dy) / 2);
+    final tp = TextPainter(
+      text: TextSpan(text: tag, style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: color)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, mid + const Offset(4, -14));
   }
 
   void _text(Canvas canvas, String text, Offset offset, double size, Color color) {
