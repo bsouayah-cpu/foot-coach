@@ -1,7 +1,7 @@
 name: foot_coach
 description: Coach GPT - assistant local de préparation football pour éducateurs.
 publish_to: 'none'
-version: 0.4.0+4
+version: 0.5.0+5
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
