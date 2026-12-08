@@ -17,6 +17,7 @@ jobs:
           cache: true
       - name: Générer les dossiers de plateforme manquants
         run: flutter create . --project-name foot_coach --org com.footcoach --platforms=android,windows
+      - run: rm -f test/widget_test.dart
       - run: flutter pub get
       - name: Analyse du code
         shell: bash
@@ -41,6 +42,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter create . --project-name foot_coach --org com.footcoach --platforms=android,windows
+      - run: rm -f test/widget_test.dart
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
@@ -58,6 +60,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter create . --project-name foot_coach --org com.footcoach --platforms=android,windows
+      - run: rm -f test/widget_test.dart
       - run: flutter pub get
       - run: flutter build windows --release
       - uses: actions/upload-artifact@v4
