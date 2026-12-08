@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'tactical_board.dart';
+import 'exercise_animation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -64,7 +65,7 @@ class FootCoachApp extends StatelessWidget {
     const green = Color(0xFF146B45);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'FOOT COACH',
+      title: 'COACH GPT',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: green),
         scaffoldBackgroundColor: const Color(0xFFF5F7F5),
@@ -120,7 +121,7 @@ class _HomePageState extends State<HomePage> {
     ];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('⚽ FOOT COACH', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
+        title: const Text('⚽ COACH GPT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
       ),
       body: loading ? const Center(child: CircularProgressIndicator()) : pages[tab],
       bottomNavigationBar: NavigationBar(
@@ -313,6 +314,8 @@ class ExerciseCard extends StatelessWidget {
     child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(exercise.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
+      ExerciseAnimation(theme: exercise.theme),
+      const SizedBox(height: 12),
       Wrap(spacing: 8, children: [
         Chip(label: Text(exercise.category)),
         Chip(label: Text('${exercise.players} joueurs')),
