@@ -1,7 +1,7 @@
 name: foot_coach
-description: Application locale de création d'exercices de football.
+description: Coach GPT - assistant local de préparation football pour éducateurs.
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
