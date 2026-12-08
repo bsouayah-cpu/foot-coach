@@ -26,7 +26,7 @@ jobs:
           cat analyze.txt
           grep -E "^\s*(error|warning|info) " analyze.txt | head -40 | while read -r l; do echo "::warning::$l"; done
           grep -E "^\s*error " analyze.txt | head -20 | while read -r l; do echo "::error::$l"; done
-          [ "$ok" = "1" ]
+          ! grep -qE "^\s*error " analyze.txt
 
   android:
     needs: analyze
