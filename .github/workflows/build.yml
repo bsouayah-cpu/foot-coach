@@ -43,6 +43,8 @@ jobs:
           cache: true
       - run: flutter create . --project-name foot_coach --org com.footcoach --platforms=android,windows
       - run: rm -f test/widget_test.dart
+      - name: Autoriser l'accès internet (IA)
+        run: sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4

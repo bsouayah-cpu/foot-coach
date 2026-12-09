@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'tactical_board.dart';
 import 'exercise_animation.dart';
+import 'ai_coach.dart';
+import 'ai_settings_dialog.dart';
 import 'exercise_content.dart';
 
 void main() async {
@@ -123,6 +125,13 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('⚽ COACH GPT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
+        actions: [
+          IconButton(
+            tooltip: 'Réglages de l’IA',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => showAiSettings(context),
+          ),
+        ],
       ),
       body: loading ? const Center(child: CircularProgressIndicator()) : pages[tab],
       bottomNavigationBar: NavigationBar(
@@ -217,6 +226,70 @@ class _GeneratorPageState extends State<GeneratorPage> {
   String category = 'U15';
   int players = 12, minutes = 20;
   Exercise? result;
+  bool useAi = false, hasKey = false, loadingAi = false;
+  final notes = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAi();
+    AiSettings.changes.addListener(_loadAi);
+  }
+
+  @override
+  void dispose() {
+    AiSettings.changes.removeListener(_loadAi);
+    notes.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadAi() async {
+    final k = await AiSettings.apiKey();
+    final on = await AiSettings.enabled();
+    if (mounted) setState(() { hasKey = k != null && k.isNotEmpty; useAi = hasKey && on; });
+  }
+
+  Future<void> _generate() async {
+    if (!useAi) {
+      setState(() => result = generate());
+      return;
+    }
+    setState(() { loadingAi = true; result = null; });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final key = await AiSettings.apiKey();
+      final r = await AiCoach.generate(
+        apiKey: key ?? '',
+        model: await AiSettings.model(),
+        theme: theme,
+        category: category,
+        players: players,
+        minutes: minutes,
+        notes: notes.text,
+      );
+      if (!mounted) return;
+      setState(() => result = Exercise(
+            id: DateTime.now().microsecondsSinceEpoch.toString(),
+            title: r.title,
+            theme: theme,
+            category: category,
+            players: players,
+            minutes: minutes,
+            objective: r.objective,
+            organization: r.organization,
+            rules: r.rules,
+            coaching: r.coaching,
+            success: r.success,
+            variants: r.variants,
+          ));
+    } on AiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message), duration: const Duration(seconds: 6)));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('Erreur inattendue. Réessaie ou utilise le générateur local.')));
+    } finally {
+      if (mounted) setState(() => loadingAi = false);
+    }
+  }
 
   Exercise generate() {
     final id = DateTime.now().microsecondsSinceEpoch.toString();
@@ -258,7 +331,42 @@ class _GeneratorPageState extends State<GeneratorPage> {
     _NumberPicker(label: 'Nombre de joueurs', value: players, min: 4, max: 30, onChanged: (v) => setState(() { players = v; result = null; })),
     _NumberPicker(label: 'Durée (minutes)', value: minutes, min: 5, max: 45, onChanged: (v) => setState(() { minutes = v; result = null; })),
     const SizedBox(height: 14),
-    FilledButton.icon(onPressed: () => setState(() => result = generate()), icon: const Icon(Icons.auto_awesome), label: const Padding(padding: EdgeInsets.all(13), child: Text('Générer mon exercice'))),
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Générer avec l’IA'),
+      subtitle: Text(hasKey ? 'Exercice sur mesure (internet requis). Désactivé : moteur local.' : 'Ajoute ta clé API dans ⚙ pour activer.'),
+      value: useAi,
+      onChanged: (v) async {
+        if (!hasKey) { showAiSettings(context); return; }
+        await AiSettings.setEnabled(v);
+        setState(() => useAi = v);
+      },
+    ),
+    if (useAi) ...[
+      const SizedBox(height: 6),
+      TextField(
+        controller: notes,
+        maxLines: 2,
+        maxLength: 400,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(
+          labelText: 'Précisions (optionnel)',
+          hintText: 'Ex : peu de ballons, terrain synthétique, joueurs débutants…',
+          border: OutlineInputBorder(),
+        ),
+      ),
+    ],
+    const SizedBox(height: 8),
+    FilledButton.icon(
+      onPressed: loadingAi ? null : _generate,
+      icon: loadingAi
+          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.auto_awesome),
+      label: Padding(
+        padding: const EdgeInsets.all(13),
+        child: Text(loadingAi ? 'L’IA prépare ton exercice…' : useAi ? 'Générer avec l’IA' : 'Générer mon exercice'),
+      ),
+    ),
     if (result != null) ...[
       const SizedBox(height: 20),
       ExerciseCard(exercise: result!),

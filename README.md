@@ -22,3 +22,10 @@ Coach GPT est une application Flutter gratuite destinée aux éducateurs et entr
 Les dépendances Flutter sont déclarées dans `pubspec.yaml`. Les exercices et les schémas tactiques sont conservés localement.
 
 > Le dépôt contient le code source. La compilation, les tests sur appareils et la validation de l'export GIF restent à effectuer avant une diffusion publique.
+
+## IA de génération d'exercices
+- Bouton ⚙ (en haut) : l'éducateur colle **sa propre clé API Claude** (console.anthropic.com). Aucune clé n'est incluse dans l'application ni dans le dépôt.
+- Dans « Créer », l'option **Générer avec l'IA** produit une fiche sur mesure (thème, catégorie, effectif, durée, précisions libres) en s'appuyant sur des consignes de formateur de football : adaptation à l'âge, dimensions, règles et points, questions pédagogiques, critères observables, variantes.
+- Sans clé ou sans internet, le moteur local reste disponible.
+- Confidentialité : seuls les paramètres de l'exercice et les précisions saisies sont envoyés à Anthropic. La clé est stockée sur l'appareil via SharedPreferences (non chiffrée) ; à remplacer par un stockage sécurisé avant diffusion publique.
+- Ce n'est pas un modèle « entraîné » sur mesure : c'est un modèle généraliste guidé par des consignes. Les fiches sont des propositions à relire et adapter.
