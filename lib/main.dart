@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'tactical_board.dart';
 import 'exercise_animation.dart';
+import 'exercise_content.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -219,13 +220,7 @@ class _GeneratorPageState extends State<GeneratorPage> {
 
   Exercise generate() {
     final id = DateTime.now().microsecondsSinceEpoch.toString();
-    final isPossession = theme == 'Conservation du ballon';
-    final isPressing = theme == 'Pressing haut' || theme == 'Sortie de balle sous pression';
-    final objective = isPossession
-        ? 'Conserver le ballon en créant des angles de passe et en proposant des solutions autour du porteur.'
-        : isPressing
-            ? 'Coordonner le déclenchement du pressing, fermer les lignes de passe et récupérer le ballon.'
-            : 'Identifier rapidement la situation de jeu et prendre une décision adaptée à l’objectif.';
+    final c = contentFor(theme, players, category, minutes);
     return Exercise(
       id: id,
       title: '$theme — jeu dirigé',
@@ -233,16 +228,12 @@ class _GeneratorPageState extends State<GeneratorPage> {
       category: category,
       players: players,
       minutes: minutes,
-      objective: objective,
-      organization: 'Délimiter un espace adapté au niveau du groupe (environ 25 x 20 m pour un groupe réduit). Répartir les joueurs en deux équipes. Prévoir des coupelles et plusieurs ballons à proximité.',
-      rules: isPossession
-          ? 'L’équipe en possession cherche à enchaîner 5 passes. Les défenseurs tentent de récupérer le ballon. Après récupération, changement immédiat de rôle.'
-          : isPressing
-              ? 'Une équipe relance depuis une zone de départ. L’autre équipe cherche à orienter le jeu vers un côté et à récupérer le ballon. À la récupération, essayer de marquer rapidement dans une cible.'
-              : 'Les équipes jouent en opposition. L’éducateur relance rapidement un ballon après chaque sortie ou but afin de maintenir l’intensité et les répétitions.',
-      coaching: 'Observer avant de recevoir. Se rendre disponible dans un angle de passe. Communiquer et ajuster son placement. Encourager la prise d’information et la décision plutôt que donner systématiquement la solution.',
-      success: 'Les joueurs identifient les espaces libres, enchaînent des actions cohérentes et reproduisent l’objectif avec une opposition active.',
-      variants: 'Faciliter : agrandir l’espace, ajouter un joueur joker ou réduire la pression défensive.\nComplexifier : réduire l’espace, limiter les touches de balle ou imposer une contrainte de temps.',
+      objective: c.objective,
+      organization: c.organization,
+      rules: c.rules,
+      coaching: c.coaching,
+      success: c.success,
+      variants: c.variants,
     );
   }
 
@@ -314,7 +305,7 @@ class ExerciseCard extends StatelessWidget {
     child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(exercise.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
-      ExerciseAnimation(theme: exercise.theme),
+      ExerciseAnimation(theme: exercise.theme, players: exercise.players),
       const SizedBox(height: 12),
       Wrap(spacing: 8, children: [
         Chip(label: Text(exercise.category)),
